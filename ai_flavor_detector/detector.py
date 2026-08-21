@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import List
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 CLICHES = [
     "总而言之", "总的来说", "综上所述", "值得注意的是", "不难发现",
@@ -175,6 +175,53 @@ def beautify_report(text):
     return "\n".join(lines)
 
 
+def style_profile(text: str) -> dict:
+    """分析文本写作风格:套话率/金句密度/抽象度/机械度"""
+    if not text or not text.strip():
+        return {"length": 0}
+    r = detect(text)
+    cliche_hits = [h for h in r.hits if h.name in ("AI 套话/陈词", "结尾金句")]
+    abstract_hits = [h for h in r.hits if h.name == "抽象名词堆砌"]
+    mech_hits = [h for h in r.hits if h.name == "机械段落开头"]
+    sentences = [s for s in re.split(r"[。！？!?]", text) if s.strip()]
+    total_sent = max(1, len(sentences))
+    return {
+        "length": len(text.strip()),
+        "sentences": total_sent,
+        "cliche_rate": round(len(cliche_hits) / max(1, len(text.strip())) * 1000, 1),
+        "kicker_density": round(sum(1 for h in r.hits if h.name == "结尾金句") / total_sent * 100, 1),
+        "abstraction": round(len(abstract_hits) / total_sent * 100, 1),
+        "mechanical_openers": len(mech_hits),
+        "ai_score": round(r.score, 1),
+        "level": r.flavor_level,
+    }
+
+
+def profile_report(text: str) -> str:
+    p = style_profile(text)
+    lines = [
+        "📊 风格画像",
+        f"  篇幅: {p['length']} 字 / {p['sentences']} 句",
+        f"  AI 评分: {p['ai_score']}/100 ({p['level']})",
+        "",
+        f"  套话密度: {p['cliche_rate']}/千字  (正常 < 5)",
+        f"  金句密度: {p['kicker_density']}%  (结尾升华倾向)",
+        f"  抽象度: {p['abstraction']}%  (抽象名词占句比)",
+        f"  机械开头: {p['mechanical_openers']} 处  (段落模式化)",
+        "",
+    ]
+    tips = []
+    if p["cliche_rate"] >= 10: tips.append("套话过多,建议删掉「总而言之/众所周知」类填充词")
+    if p["kicker_density"] >= 20: tips.append("结尾金句偏多,试试用具体事实收尾")
+    if p["abstraction"] >= 30: tips.append("抽象名词偏多,换成具体数字/例子更有力")
+    if p["mechanical_openers"] >= 3: tips.append("段落开头模式化,变化一下「首先/其次/最后」")
+    if tips:
+        lines.append("💡 改进建议:")
+        for t in tips:
+            lines.append(f"  - {t}")
+    return "\n".join(lines)
+
+
 def main():
     import sys
     args = sys.argv[1:]
@@ -183,6 +230,7 @@ def main():
     if args[0] in ("-v", "--version"):
         print(f"ai-flavor-scanner {__version__}"); sys.exit(0)
     beautify_mode = "--beautify" in args or "-b" in args
+    profile_mode = "--profile" in args
     json_mode = "--json" in args
     for path in args:
         if path.startswith("-"): continue
@@ -191,6 +239,8 @@ def main():
                 text = f.read()
         except Exception as e:
             print(f"⚠️ 读取失败 {path}: {e}", file=sys.stderr); continue
+        if profile_mode:
+            print(f"📄 {path}"); print(profile_report(text)); print(); continue
         if beautify_mode:
             print(f"📄 {path}"); print(beautify_report(text)); print(); continue
         r = detect(text)
