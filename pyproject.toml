@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ai-flavor-scanner"
+version = "0.2.0"
+description = "中文 AI 味检测器 — 零依赖、离线、可解释评分"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "Coomi" }]
+keywords = ["ai", "detector", "chinese", "nlp", "cli", "writing"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Topic :: Text Processing :: Linguistic",
+]
+dependencies = []
+
+[project.scripts]
+ai-flavor = "ai_flavor_detector.detector:main"
+
+[tool.setuptools.packages.find]
+include = ["ai_flavor_detector*"]
